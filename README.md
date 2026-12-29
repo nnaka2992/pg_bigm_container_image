@@ -1,32 +1,43 @@
 # pg_bigm_container_image
 
-An unofficial image that holds only the [pg_bigm](https://github.com/pgbigm/pg_bigm)
-1.2 extension, to mount into a PostgreSQL container such as the [official
-image](https://hub.docker.com/_/postgres). It is built for each supported
-PostgreSQL major from 18, on Debian trixie (amd64, arm64).
+Unofficial container images of [pg_bigm](https://github.com/pgbigm/pg_bigm), a
+PostgreSQL extension for full text search with 2-grams.
+
+An image holds only the extension, not PostgreSQL. You mount it into a
+PostgreSQL container, such as the [official image](https://hub.docker.com/_/postgres).
+
+## Tags
+
+`ghcr.io/nnaka2992/pg_bigm_container_image:<PostgreSQL major>-<pg_bigm version>`
+
+- `18-1.2`: the latest pg_bigm 1.2 release for PostgreSQL 18
+- `18-1.2-20261118`: that pg_bigm release only
+
+Both can be rebuilt; pin the digest to keep the exact same image. See [all
+tags](https://github.com/nnaka2992/pg_bigm_container_image/pkgs/container/pg_bigm_container_image).
 
 ## Usage
 
-With Docker 28 or later and its [containerd image
-store](https://docs.docker.com/engine/storage/containerd/):
+You need Docker 28 or later with the [containerd image
+store](https://docs.docker.com/engine/storage/containerd/), and a PostgreSQL
+image of the same major on Debian trixie (amd64 or arm64).
 
 ```sh
 docker pull ghcr.io/nnaka2992/pg_bigm_container_image:18-1.2
+
+# The two settings tell PostgreSQL where the extension is mounted.
 docker run -d --name postgres \
   --mount type=image,source=ghcr.io/nnaka2992/pg_bigm_container_image:18-1.2,target=/extensions/pg_bigm \
   -e POSTGRES_PASSWORD=postgres \
   postgres:18-trixie \
   -c 'extension_control_path=$system:/extensions/pg_bigm/share' \
   -c 'dynamic_library_path=$libdir:/extensions/pg_bigm/lib'
-```
 
-Once the server accepts connections:
+# Wait until PostgreSQL accepts connections.
+docker exec postgres sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
 
-```sh
 docker exec postgres psql -U postgres -c 'CREATE EXTENSION pg_bigm'
 ```
-
-`18-1.2` is the latest build; `18-1.2-20261118` stays on that pg_bigm release.
 
 ## License
 
