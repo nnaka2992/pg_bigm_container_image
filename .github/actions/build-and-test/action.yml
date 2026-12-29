@@ -16,6 +16,17 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Check that PG_BIGM_COMMIT is the commit of the release's tag
+      shell: bash
+      run: |
+        version=$(sed -n 's/^ARG PG_BIGM_VERSION=//p' Dockerfile)
+        commit=$(sed -n 's/^ARG PG_BIGM_COMMIT=//p' Dockerfile)
+        # An annotated tag has a second line, ending in ^{}, with its commit.
+        tag=$(git ls-remote https://github.com/pgbigm/pg_bigm "refs/tags/v$version" "refs/tags/v$version^{}" | tail -n 1 | cut -f 1)
+        if [ -z "$tag" ] || [ "$tag" != "$commit" ]; then
+          echo "v$version is ${tag:-not a tag}, but PG_BIGM_COMMIT is $commit" >&2
+          exit 1
+        fi
     - id: build
       shell: bash
       env:

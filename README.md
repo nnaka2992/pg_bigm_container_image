@@ -7,15 +7,7 @@ on Debian trixie (amd64, arm64).
 
 ## Usage
 
-No image is published yet. Build it, and push it to a registry your cluster
-can pull from:
-
-```sh
-docker build --build-arg PG_MAJOR=18 -t <registry>/pg_bigm:18-1.2 .
-docker push <registry>/pg_bigm:18-1.2
-```
-
-Add it to the `Cluster`:
+Add the image for your PostgreSQL major to the `Cluster`:
 
 ```yaml
 spec:
@@ -24,8 +16,10 @@ spec:
     extensions:
       - name: pg-bigm
         image:
-          reference: <registry>/pg_bigm:18-1.2
+          reference: ghcr.io/nnaka2992/pg_bigm_container_image:18-1.2
 ```
+
+`18-1.2` is the latest build; `18-1.2-20261118` stays on that pg_bigm release.
 
 Then, in the database:
 

@@ -1,10 +1,16 @@
 name: image build
 
-# Started by hand, on main only: builds and tests the images, then publishes
-# them as ghcr.io/<owner>/<repository>:<PostgreSQL major>-<pg_bigm release>,
-# such as 18-1.2-20261118, and as :18-1.2, which is the last one published.
+# When a change to what builds the images reaches main: builds and tests them,
+# then publishes them as
+# ghcr.io/<owner>/<repository>:<PostgreSQL major>-<pg_bigm release>, such as
+# 18-1.2-20261118, and as :18-1.2, which is the last one published.
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .github/actions/build-and-test/**
+      - .github/workflows/image-build.yml
 
 permissions:
   contents: read
@@ -14,7 +20,6 @@ concurrency:
 
 jobs:
   majors:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
