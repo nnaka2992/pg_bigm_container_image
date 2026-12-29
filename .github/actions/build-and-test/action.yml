@@ -9,6 +9,9 @@ outputs:
   image:
     description: The local image
     value: ${{ steps.build.outputs.image }}
+  version:
+    description: The pg_bigm release, such as 1.2-20261118
+    value: ${{ steps.build.outputs.version }}
 
 runs:
   using: composite
@@ -33,3 +36,4 @@ runs:
         # The extension's own version is 1.2, without the date.
         ./smoke-test.sh "$image" "$base" "${version%%-*}"
         echo "image=$image" >> "$GITHUB_OUTPUT"
+        echo "version=$version" >> "$GITHUB_OUTPUT"

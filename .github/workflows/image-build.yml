@@ -1,14 +1,9 @@
 name: image build
 
-# Publishes the images of a GitHub release. The release's tag is the
-# PG_BIGM_VERSION of the Dockerfile, such as 1.2-20261118, with -2, -3, ...
-# appended to release the same pg_bigm version again. The images are
-# ghcr.io/<owner>/<repository>:<PostgreSQL major>-<release>, which never
-# moves, and :<PostgreSQL major>-1.2, which moves to the last one published.
-# To publish again after a failure, start it by hand on the release's tag.
+# Started by hand, on main only: builds and tests the images, then publishes
+# them as ghcr.io/<owner>/<repository>:<PostgreSQL major>-<pg_bigm release>,
+# such as 18-1.2-20261118, and as :18-1.2, which is the last one published.
 on:
-  release:
-    types: [released]
   workflow_dispatch:
 
 permissions:
@@ -18,28 +13,8 @@ concurrency:
   group: ${{ github.workflow }}
 
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check the release's tag and commit
-        run: |
-          version=$(sed -n 's/^ARG PG_BIGM_VERSION=//p' Dockerfile)
-          if [ "$GITHUB_REF_TYPE" != tag ] || ! [[ $GITHUB_REF_NAME =~ ^"$version"(-[0-9]+)?$ ]]; then
-            echo "expected the tag $version or $version-<number>, got the $GITHUB_REF_TYPE $GITHUB_REF_NAME" >&2
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "$GITHUB_REF_NAME is not on main" >&2
-            exit 1
-          fi
-
   build:
-    needs: check
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
@@ -49,6 +24,8 @@ jobs:
       matrix:
         pg: [18, 19]
         arch: [amd64, arm64]
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +39,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # A tag that every release reuses, for the publish job to read.
+      # A tag that every run reuses, for the publish job to read.
       - name: Push
         env:
           IMAGE: ${{ steps.build.outputs.image }}
@@ -91,12 +68,8 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository }}
           PG: ${{ matrix.pg }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          release="$IMAGE:$PG-$GITHUB_REF_NAME"
-          if docker buildx imagetools inspect "$release" > /dev/null 2>&1; then
-            echo "$release exists; not published again"
-          else
-            docker buildx imagetools create --tag "$release" \
-              "$IMAGE:build-$PG-amd64" "$IMAGE:build-$PG-arm64"
-          fi
-          docker buildx imagetools create --tag "$IMAGE:$PG-${GITHUB_REF_NAME%%-*}" "$release"
+          docker buildx imagetools create \
+            --tag "$IMAGE:$PG-$VERSION" --tag "$IMAGE:$PG-${VERSION%%-*}" \
+            "$IMAGE:build-$PG-amd64" "$IMAGE:build-$PG-arm64"
