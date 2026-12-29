@@ -7,25 +7,26 @@ on Debian trixie (amd64, arm64).
 
 ## Usage
 
-Add the image for your PostgreSQL major to the `Cluster`:
+With Docker 28 or later and its [containerd image
+store](https://docs.docker.com/engine/storage/containerd/):
 
-```yaml
-spec:
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
-  postgresql:
-    extensions:
-      - name: pg-bigm
-        image:
-          reference: ghcr.io/nnaka2992/pg_bigm_container_image:18-1.2
+```sh
+docker pull ghcr.io/nnaka2992/pg_bigm_container_image:18-1.2
+docker run -d --name postgres \
+  --mount type=image,source=ghcr.io/nnaka2992/pg_bigm_container_image:18-1.2,target=/extensions/pg_bigm \
+  -e POSTGRES_PASSWORD=postgres \
+  postgres:18-trixie \
+  -c 'extension_control_path=$system:/extensions/pg_bigm/share' \
+  -c 'dynamic_library_path=$libdir:/extensions/pg_bigm/lib'
+```
+
+Once the server accepts connections:
+
+```sh
+docker exec postgres psql -U postgres -c 'CREATE EXTENSION pg_bigm'
 ```
 
 `18-1.2` is the latest build; `18-1.2-20261118` stays on that pg_bigm release.
-
-Then, in the database:
-
-```sql
-CREATE EXTENSION pg_bigm;
-```
 
 ## License
 
