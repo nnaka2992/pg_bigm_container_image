@@ -1,0 +1,17 @@
+name: weekly
+
+# Apart from postgres-majors.yml because GitHub disables a workflow that has a
+# schedule after 60 days without activity in the repository.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-majors:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/postgres-majors.yml

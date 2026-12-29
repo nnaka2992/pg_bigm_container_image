@@ -1,0 +1,73 @@
+name: postgres majors
+
+# Opens a pull request for each PostgreSQL major to add, once released, or to
+# remove, once out of support. Closing one declines it: it is not opened again.
+# Renovate updates everything else.
+# Runs when main changes, and weekly from weekly.yml.
+on:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-majors
+
+jobs:
+  propose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Keeps its token in .git/config, to push the branches.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Open or update the pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bot=41898282+github-actions[bot]@users.noreply.github.com
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot"
+          changes=$(.github/scripts/majors.sh list)
+          while read -r action major <&3; do
+            [ -n "$action" ] || continue
+            branch="postgres-$major-$action"
+            state=$(gh pr list --head "$branch" --state all --json state --jq '.[0].state // ""')
+            if [ -n "$state" ] && [ "$state" != OPEN ]; then
+              echo "$branch: declined"
+              continue
+            fi
+            git switch -q -C "$branch" main
+            if ! .github/scripts/majors.sh "$action" "$major"; then
+              echo "::warning::$branch: cannot change the files; the next run tries again"
+              git restore .
+              continue
+            fi
+            title="${action^} PostgreSQL $major"
+            git commit -qam "$title"
+            if [ "$state" = OPEN ]; then
+              git fetch -q origin "$branch"
+              # Leave it alone if a person has pushed to it, or if it is
+              # already on top of main with these changes.
+              if [ "$(git log -1 --format=%ae FETCH_HEAD)" != "$bot" ] \
+                || { git merge-base --is-ancestor main FETCH_HEAD && git diff --quiet FETCH_HEAD; }; then
+                echo "$branch: nothing to update"
+                continue
+              fi
+            fi
+            git push -q --force origin "$branch"
+            if [ -z "$state" ]; then
+              if [ "$action" = add ]; then
+                body="PostgreSQL $major is released. If the build fails, pg_bigm may not support it yet: leave this open, and it is rebuilt when main changes."
+              else
+                body="PostgreSQL $major is out of support. Merging stops new builds for it; the published images stay."
+              fi
+              gh pr create --head "$branch" --base main --title "$title" --body "$body"
+            fi
+          done 3<<< "$changes"

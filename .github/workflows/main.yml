@@ -29,6 +29,21 @@ jobs:
           pg=$(sed -n 's/^FROM .* AS pg\([0-9]*\)$/\1/p' Dockerfile | jq -cRn '[inputs]')
           echo "pg=$pg" | tee -a "$GITHUB_OUTPUT"
 
+  supported:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that every major is still supported
+        run: |
+          changes=$(.github/scripts/majors.sh list)
+          if grep '^remove' <<< "$changes"; then
+            echo "PostgreSQL no longer supports the majors above" >&2
+            exit 1
+          fi
+
   test:
     needs: majors
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
