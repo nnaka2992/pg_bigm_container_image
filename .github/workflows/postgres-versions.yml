@@ -1,7 +1,7 @@
 name: postgres versions
 
-# Opens a pull request when the PostgreSQL releases to build for change: a new
-# minor or major release, or a major that is out of support.
+# Opens a pull request when the official postgres images change: a new minor or
+# major release, a major out of support, or an OS added or removed.
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -16,17 +16,22 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # From 18, the first major with extension_control_path.
-      - name: Update the list in docker-bake.hcl
+      # From 18, the first major with extension_control_path. Not the betas.
+      - name: Update docker-bake.json
         shell: bash
         run: |
-          versions=$(curl -sSfL --retry 3 https://www.postgresql.org/versions.json \
-            | jq -r '[sort_by(.major | tonumber)[] | select(.supported and (.major | tonumber) >= 18) | "\"\(.major).\(.latestMinor)\""]
-                | if . == [] then error("no supported release") else join(", ") end')
-          sed -i "s/^postgres_versions = .*/postgres_versions = [$versions]/" docker-bake.hcl
+          curl -sSfL --retry 3 https://raw.githubusercontent.com/docker-library/postgres/master/versions.json \
+            | jq '{postgres: [to_entries | sort_by(.key | tonumber)[].value
+                | select(.major >= 18 and (.version | test("^[0-9]+[.][0-9]+$")))
+                | {version, debian, alpine, variants}]}
+                | if .postgres == [] then error("no release") else . end' > versions.tmp
+          mv versions.tmp docker-bake.json
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           branch: postgres-versions
           commit-message: Update the PostgreSQL versions
           title: Update the PostgreSQL versions
-          body: From https://www.postgresql.org/versions.json. The published images of a major that is removed stay.
+          body: |
+            From https://github.com/docker-library/postgres/blob/master/versions.json.
+
+            If a major or an OS is added or removed, also update the table in README.md. The published images stay.
