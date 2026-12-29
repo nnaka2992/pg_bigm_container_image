@@ -1,7 +1,8 @@
 name: postgres versions
 
 # Opens a pull request when the PostgreSQL releases to build for change: a new
-# minor or major release, or a major that is out of support.
+# minor or major release, or a major that is out of support. Also when the OS
+# variants of the official postgres images change.
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -24,9 +25,23 @@ jobs:
             | jq -r '[sort_by(.major | tonumber)[] | select(.supported and (.major | tonumber) >= 18) | "\"\(.major).\(.latestMinor)\""]
                 | if . == [] then error("no supported release") else join(", ") end')
           sed -i "s/^postgres_versions = .*/postgres_versions = [$versions]/" docker-bake.hcl
+      - name: Update the OS variants in docker-bake.hcl
+        shell: bash
+        run: |
+          edits=$(curl -sSfL --retry 3 https://raw.githubusercontent.com/docker-library/postgres/master/versions.json \
+            | jq -r '[.[] | select(.major >= 18 and (.version | test("^[0-9.]+$"))) | {variants, debian, alpine}]
+                | unique
+                | if length == 1 then .[0] else error("the OS variants differ between the majors") end
+                | "s/^variants = .*/variants = \(.variants | tojson | gsub(","; ", "))/",
+                  "s/^default_debian = .*/default_debian = \"\(.debian)\"/",
+                  "s/^default_alpine = .*/default_alpine = \"alpine\(.alpine)\"/"')
+          sed -i "$edits" docker-bake.hcl
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           branch: postgres-versions
           commit-message: Update the PostgreSQL versions
           title: Update the PostgreSQL versions
-          body: From https://www.postgresql.org/versions.json. The published images of a major that is removed stay.
+          body: |
+            From https://www.postgresql.org/versions.json and https://github.com/docker-library/postgres/blob/master/versions.json. The published images of a major or an OS that is removed stay.
+
+            If a major or an OS is added or removed, also update the table in README.md.
