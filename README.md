@@ -1,9 +1,9 @@
 # pg_bigm_container_image
 
-An unofficial [CloudNativePG extension
-image](https://cloudnative-pg.io/documentation/current/imagevolume_extensions/)
-for [pg_bigm](https://github.com/pgbigm/pg_bigm) 1.2, for PostgreSQL 18 and 19
-on Debian trixie (amd64, arm64).
+An unofficial image that holds only the [pg_bigm](https://github.com/pgbigm/pg_bigm)
+1.2 extension, to mount into a PostgreSQL container such as the [official
+image](https://hub.docker.com/_/postgres). It is for PostgreSQL 18 and 19 on
+Debian trixie (amd64, arm64).
 
 ## Usage
 

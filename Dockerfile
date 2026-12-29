@@ -1,5 +1,6 @@
-# pg_bigm, laid out as CloudNativePG mounts an image volume extension:
-# /lib and /share/extension, with the upstream LICENSE under /licenses.
+# pg_bigm alone, to mount into a PostgreSQL container: the library in /lib, the
+# control and SQL files in /share/extension, and the upstream LICENSE in
+# /licenses.
 # Built once per PostgreSQL major, with --build-arg PG_MAJOR=<major>. The
 # pg<major> stages below are the only list of the majors: the workflows build
 # each of them.
@@ -25,4 +26,3 @@ FROM scratch
 COPY --from=builder /src/pg_bigm/LICENSE /licenses/pg_bigm/
 COPY --from=builder /src/pg_bigm/pg_bigm.so /lib/
 COPY --from=builder /src/pg_bigm/pg_bigm.control /src/pg_bigm/pg_bigm--*.sql /share/extension/
-USER 65532:65532
