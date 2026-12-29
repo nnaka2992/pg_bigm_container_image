@@ -26,16 +26,20 @@ Once the server accepts connections:
 docker exec postgres psql -U postgres -c 'CREATE EXTENSION pg_bigm'
 ```
 
-Use the tag for your postgres image:
+Use the tag for your postgres image. The tags on one line are the same image:
 
-| OS of the postgres image | PostgreSQL 18 | PostgreSQL 19 | Short tags |
-| --- | --- | --- | --- |
-| Debian trixie | `18-1.2-trixie` | `19-1.2-trixie` | `18-1.2`, `19-1.2` |
-| Debian bookworm | `18-1.2-bookworm` | `19-1.2-bookworm` | |
-| Alpine 3.25 | `18-1.2-alpine3.25` | `19-1.2-alpine3.25` | `18-1.2-alpine`, `19-1.2-alpine` |
-| Alpine 3.24 | `18-1.2-alpine3.24` | `19-1.2-alpine3.24` | |
+| postgres image | Tags |
+| --- | --- |
+| `postgres:19-trixie` | `19-1.2`, `19-1.2-trixie` |
+| `postgres:19-bookworm` | `19-1.2-bookworm` |
+| `postgres:19-alpine3.25` | `19-1.2-alpine3.25`, `19-1.2-alpine` |
+| `postgres:19-alpine3.24` | `19-1.2-alpine3.24` |
+| `postgres:18-trixie` | `18-1.2`, `18-1.2-trixie` |
+| `postgres:18-bookworm` | `18-1.2-bookworm` |
+| `postgres:18-alpine3.25` | `18-1.2-alpine3.25`, `18-1.2-alpine` |
+| `postgres:18-alpine3.24` | `18-1.2-alpine3.24` |
 
-Prefer the tags with the OS: the short ones follow the official image's default OS.
+Prefer the tags with the OS: those without its version follow the official image's defaults.
 
 `18-1.2-trixie` is the latest build; `18-1.2-20261118-trixie` stays on that pg_bigm release.
 
