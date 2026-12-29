@@ -7,7 +7,6 @@ on:
     paths:
       - Dockerfile
       - docker-bake.hcl
-      - docker-bake.json
 
 permissions:
   contents: read
