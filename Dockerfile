@@ -1,3 +1,4 @@
+# syntax=docker.io/docker/dockerfile:1.29.0@
 # pg_bigm, laid out as CloudNativePG mounts an image volume extension:
 # /lib and /share/extension, with the upstream LICENSE under /licenses.
 # Built once per PostgreSQL major: --build-arg PG_MAJOR=18 or 19.
