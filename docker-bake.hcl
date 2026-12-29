@@ -1,11 +1,5 @@
-// The PostgreSQL releases to build for: postgres-versions.yml updates the list.
-postgres_versions = ["18.7", "19.0"]
-
-// The OS variants of the official postgres images, and its default Debian and
-// Alpine, as in https://github.com/docker-library/postgres/blob/master/versions.json.
-variants       = ["trixie", "bookworm", "alpine3.25", "alpine3.24"]
-default_debian = "trixie"
-default_alpine = "alpine3.25"
+// docker-bake.json holds "postgres", the PostgreSQL releases to build for and the
+// OS variants of their official images: postgres-versions.yml updates it.
 
 // The pg_bigm release and the commit of its tag: Renovate updates them.
 pg_bigm_version = "1.2-20261118"
@@ -56,14 +50,14 @@ target "test" {
 }
 
 images = flatten([
-  for version in postgres_versions : [
-    for os in variants : {
-      version = version
+  for release in postgres : [
+    for os in release.variants : {
+      version = release.version
       os      = os
       suffixes = concat(
         ["-${os}"],
-        os == default_debian ? [""] : [],
-        os == default_alpine ? ["-alpine"] : [],
+        os == release.debian ? [""] : [],
+        os == "alpine${release.alpine}" ? ["-alpine"] : [],
       )
     }
   ]
