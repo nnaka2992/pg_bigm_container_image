@@ -1,13 +1,14 @@
 # pg_bigm alone, to mount into a PostgreSQL container: the library in /lib, the
 # control and SQL files in /share/extension, and the upstream LICENSE in
 # /licenses. docker-bake.hcl sets the versions.
-ARG POSTGRES_TAG=18
+ARG POSTGRES_VERSION
+ARG OS=trixie
 ARG OS_FAMILY=debian
-FROM postgres:${POSTGRES_TAG} AS postgres
+FROM postgres:${POSTGRES_VERSION:-18}-${OS} AS postgres
 
-# What the build needs on each OS family. The server headers include ICU's.
 FROM postgres AS tools-debian
-# PG_MAJOR and PG_VERSION are the base image's own variables.
+# PG_MAJOR and PG_VERSION are the base image's own variables. libicu-dev: the
+# server headers include ICU's.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gcc libc6-dev libicu-dev make "postgresql-server-dev-$PG_MAJOR=$PG_VERSION" \
  && rm -rf /var/lib/apt/lists/*
@@ -28,7 +29,7 @@ COPY --from=builder /src/pg_bigm/LICENSE /licenses/pg_bigm/
 COPY --from=builder /src/pg_bigm/pg_bigm.so /lib/
 COPY --from=builder /src/pg_bigm/pg_bigm.control /src/pg_bigm/pg_bigm--*.sql /share/extension/
 
-# Socket only: the tests run at once and can share a network.
+# Socket only: the tests of the majors run at once and can share a network.
 FROM postgres AS test
 COPY --from=extension / /extensions/pg_bigm/
 USER postgres
