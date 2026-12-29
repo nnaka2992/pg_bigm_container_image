@@ -1,16 +1,12 @@
 name: image build
 
-# When a change to what builds the images reaches main: builds and tests them,
-# then publishes them as
-# ghcr.io/<owner>/<repository>:<PostgreSQL major>-<pg_bigm release>, such as
-# 18-1.2-20261118, and as :18-1.2, which is the last one published.
+# Tests and publishes the images when a change to them reaches main.
 on:
   push:
     branches: [main]
     paths:
       - Dockerfile
-      - .github/actions/build-and-test/**
-      - .github/workflows/image-build.yml
+      - docker-bake.hcl
 
 permissions:
   contents: read
@@ -19,78 +15,30 @@ concurrency:
   group: ${{ github.workflow }}
 
 jobs:
-  majors:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      pg: ${{ steps.majors.outputs.pg }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The pg<major> stages of the Dockerfile, as a JSON list.
-      - id: majors
-        run: |
-          pg=$(sed -n 's/^FROM .* AS pg\([0-9]*\)$/\1/p' Dockerfile | jq -cRn '[inputs]')
-          echo "pg=$pg" | tee -a "$GITHUB_OUTPUT"
+  test:
+    uses: ./.github/workflows/main.yml
 
-  build:
-    needs: majors
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+  publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        pg: ${{ fromJSON(needs.majors.outputs.pg) }}
-        arch: [amd64, arm64]
-    outputs:
-      version: ${{ steps.build.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: build
-        uses: ./.github/actions/build-and-test
-        with:
-          pg: ${{ matrix.pg }}
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # A tag that every run reuses, for the publish job to read.
-      - name: Push
-        env:
-          IMAGE: ${{ steps.build.outputs.image }}
-          TAG: ghcr.io/${{ github.repository }}:build-${{ matrix.pg }}-${{ matrix.arch }}
-        run: |
-          docker tag "$IMAGE" "$TAG"
-          docker push "$TAG"
-
-  # Joins the two architectures into one image, once every build passed.
-  publish:
-    needs: [majors, build]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      packages: write
-    strategy:
-      matrix:
-        pg: ${{ fromJSON(needs.majors.outputs.pg) }}
     steps:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish
-        env:
-          IMAGE: ghcr.io/${{ github.repository }}
-          PG: ${{ matrix.pg }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE:$PG-$VERSION" --tag "$IMAGE:$PG-${VERSION%%-*}" \
-            "$IMAGE:build-$PG-amd64" "$IMAGE:build-$PG-arm64"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          push: true
+          set: "*.platform=linux/amd64,linux/arm64"
+          vars: |
+            IMAGE=ghcr.io/${{ github.repository }}
+            REVISION=${{ github.sha }}

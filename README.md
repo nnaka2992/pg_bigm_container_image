@@ -2,8 +2,8 @@
 
 An unofficial image that holds only the [pg_bigm](https://github.com/pgbigm/pg_bigm)
 1.2 extension, to mount into a PostgreSQL container such as the [official
-image](https://hub.docker.com/_/postgres). It is for PostgreSQL 18 and 19 on
-Debian trixie (amd64, arm64).
+image](https://hub.docker.com/_/postgres). It is built for each supported
+PostgreSQL major from 18, on Debian trixie (amd64, arm64).
 
 ## Usage
 
