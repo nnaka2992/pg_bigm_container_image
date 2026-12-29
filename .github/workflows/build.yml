@@ -52,7 +52,6 @@ jobs:
           docker build --build-arg "PG_MAJOR=$PG" --tag "$IMAGE" .
       - name: Smoke test
         env:
-          PG: ${{ matrix.pg }}
           IMAGE: pg_bigm_container_image:${{ matrix.pg }}
           BASE: ${{ steps.base.outputs.base }}
-        run: ./smoke-test.sh "$IMAGE" "$BASE" "$PG"
+        run: ./smoke-test.sh "$IMAGE" "$BASE" 1.2
