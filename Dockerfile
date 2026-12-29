@@ -1,15 +1,22 @@
 # pg_bigm alone, to mount into a PostgreSQL container: the library in /lib, the
 # control and SQL files in /share/extension, and the upstream LICENSE in
 # /licenses. docker-bake.hcl sets the versions.
-ARG POSTGRES_VERSION
-FROM postgres:${POSTGRES_VERSION:-18}-trixie AS postgres
+ARG POSTGRES_TAG=18
+ARG OS_FAMILY=debian
+FROM postgres:${POSTGRES_TAG} AS postgres
 
-FROM postgres AS builder
-# PG_MAJOR and PG_VERSION are the base image's own variables. libicu-dev: the
-# server headers include ICU's.
+# What the build needs on each OS family. The server headers include ICU's.
+FROM postgres AS tools-debian
+# PG_MAJOR and PG_VERSION are the base image's own variables.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gcc libc6-dev libicu-dev make "postgresql-server-dev-$PG_MAJOR=$PG_VERSION" \
  && rm -rf /var/lib/apt/lists/*
+
+FROM postgres AS tools-alpine
+# The base image has the server headers.
+RUN apk add --no-cache gcc icu-dev make musl-dev
+
+FROM tools-${OS_FAMILY} AS builder
 ARG PG_BIGM_VERSION
 ARG PG_BIGM_COMMIT
 ADD --checksum=${PG_BIGM_COMMIT} https://github.com/pgbigm/pg_bigm.git#v${PG_BIGM_VERSION} /src/pg_bigm
@@ -21,7 +28,7 @@ COPY --from=builder /src/pg_bigm/LICENSE /licenses/pg_bigm/
 COPY --from=builder /src/pg_bigm/pg_bigm.so /lib/
 COPY --from=builder /src/pg_bigm/pg_bigm.control /src/pg_bigm/pg_bigm--*.sql /share/extension/
 
-# Socket only: the tests of the majors run at once and can share a network.
+# Socket only: the tests run at once and can share a network.
 FROM postgres AS test
 COPY --from=extension / /extensions/pg_bigm/
 USER postgres
