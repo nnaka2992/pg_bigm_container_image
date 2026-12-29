@@ -1,0 +1,47 @@
+name: main
+
+# Builds and tests the images. Publishes nothing.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  majors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pg: ${{ steps.majors.outputs.pg }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pg<major> stages of the Dockerfile, as a JSON list.
+      - id: majors
+        run: |
+          pg=$(sed -n 's/^FROM .* AS pg\([0-9]*\)$/\1/p' Dockerfile | jq -cRn '[inputs]')
+          echo "pg=$pg" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: majors
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ${{ fromJSON(needs.majors.outputs.pg) }}
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-and-test
+        with:
+          pg: ${{ matrix.pg }}
