@@ -21,9 +21,10 @@ COPY --from=builder /src/pg_bigm/LICENSE /licenses/pg_bigm/
 COPY --from=builder /src/pg_bigm/pg_bigm.so /lib/
 COPY --from=builder /src/pg_bigm/pg_bigm.control /src/pg_bigm/pg_bigm--*.sql /share/extension/
 
+# Socket only: the tests of the majors run at once and can share a network.
 FROM postgres AS test
 COPY --from=extension / /extensions/pg_bigm/
 USER postgres
 RUN initdb -D /tmp/data > /dev/null \
- && pg_ctl -D /tmp/data -w start -o "-c extension_control_path='\$system:/extensions/pg_bigm/share' -c dynamic_library_path='\$libdir:/extensions/pg_bigm/lib'" \
+ && pg_ctl -D /tmp/data -w start -o "-c listen_addresses='' -c extension_control_path='\$system:/extensions/pg_bigm/share' -c dynamic_library_path='\$libdir:/extensions/pg_bigm/lib'" \
  && psql -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION pg_bigm' -c "SELECT show_bigm('test')"
