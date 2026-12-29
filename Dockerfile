@@ -2,14 +2,22 @@
 # control and SQL files in /share/extension, and the upstream LICENSE in
 # /licenses. docker-bake.hcl sets the versions.
 ARG POSTGRES_VERSION
-FROM postgres:${POSTGRES_VERSION:-18}-trixie AS postgres
+ARG OS=trixie
+ARG OS_FAMILY=debian
+FROM postgres:${POSTGRES_VERSION:-18}-${OS} AS postgres
 
-FROM postgres AS builder
+FROM postgres AS tools-debian
 # PG_MAJOR and PG_VERSION are the base image's own variables. libicu-dev: the
 # server headers include ICU's.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gcc libc6-dev libicu-dev make "postgresql-server-dev-$PG_MAJOR=$PG_VERSION" \
  && rm -rf /var/lib/apt/lists/*
+
+FROM postgres AS tools-alpine
+# The base image has the server headers.
+RUN apk add --no-cache gcc icu-dev make musl-dev
+
+FROM tools-${OS_FAMILY} AS builder
 ARG PG_BIGM_VERSION
 ARG PG_BIGM_COMMIT
 ADD --checksum=${PG_BIGM_COMMIT} https://github.com/pgbigm/pg_bigm.git#v${PG_BIGM_VERSION} /src/pg_bigm
