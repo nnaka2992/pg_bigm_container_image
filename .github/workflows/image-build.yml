@@ -1,7 +1,8 @@
 name: image build
 
 # Started by hand, on main only: builds and tests the images, then publishes
-# them as ghcr.io/<owner>/<repository>:<PostgreSQL major>-<pg_bigm version>.
+# them as ghcr.io/<owner>/<repository>:<PostgreSQL major>-<pg_bigm release>,
+# such as 18-1.2-20261118, and as :18-1.2, which is the last one published.
 on:
   workflow_dispatch:
 
@@ -38,15 +39,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # A tag that every run reuses, for the publish job to read.
       - name: Push
         env:
           IMAGE: ${{ steps.build.outputs.image }}
-          TAG: ghcr.io/${{ github.repository }}:${{ matrix.pg }}-${{ steps.build.outputs.version }}-${{ matrix.arch }}
+          TAG: ghcr.io/${{ github.repository }}:build-${{ matrix.pg }}-${{ matrix.arch }}
         run: |
           docker tag "$IMAGE" "$TAG"
           docker push "$TAG"
 
-  # Joins the two architectures into one tag, once all four images passed.
+  # Joins the two architectures into one image, once all four builds passed.
   publish:
     needs: build
     runs-on: ubuntu-24.04
@@ -64,5 +66,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish
         env:
-          TAG: ghcr.io/${{ github.repository }}:${{ matrix.pg }}-${{ needs.build.outputs.version }}
-        run: docker buildx imagetools create --tag "$TAG" "$TAG-amd64" "$TAG-arm64"
+          IMAGE: ghcr.io/${{ github.repository }}
+          PG: ${{ matrix.pg }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          docker buildx imagetools create \
+            --tag "$IMAGE:$PG-$VERSION" --tag "$IMAGE:$PG-${VERSION%%-*}" \
+            "$IMAGE:build-$PG-amd64" "$IMAGE:build-$PG-arm64"

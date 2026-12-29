@@ -10,7 +10,7 @@ outputs:
     description: The local image
     value: ${{ steps.build.outputs.image }}
   version:
-    description: The pg_bigm version, such as 1.2
+    description: The pg_bigm release, such as 1.2-20261118
     value: ${{ steps.build.outputs.version }}
 
 runs:
@@ -22,17 +22,18 @@ runs:
         PG: ${{ inputs.pg }}
       run: |
         base=$(sed -n "s/^FROM \([^ ]*\) AS pg$PG\$/\1/p" Dockerfile)
-        version=$(sed -n 's/^ARG PG_BIGM_VERSION=\([0-9.]*\)-[0-9]*$/\1/p' Dockerfile)
+        version=$(sed -n 's/^ARG PG_BIGM_VERSION=//p' Dockerfile)
         if [ -z "$base" ] || [ -z "$version" ]; then
           echo "cannot read the base image or the pg_bigm version from Dockerfile" >&2
           exit 1
         fi
-        image="pg_bigm:$PG-$version"
+        image="pg_bigm:$PG"
         docker build \
           --build-arg "PG_MAJOR=$PG" \
           --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
           --label "org.opencontainers.image.revision=$GITHUB_SHA" \
           --tag "$image" .
-        ./smoke-test.sh "$image" "$base" "$version"
+        # The extension's own version is 1.2, without the date.
+        ./smoke-test.sh "$image" "$base" "${version%%-*}"
         echo "image=$image" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"
