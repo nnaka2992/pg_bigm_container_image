@@ -3,6 +3,7 @@ name: main
 # Builds the images and tests them on both architectures. Publishes nothing.
 on:
   pull_request:
+    paths-ignore: ["**.md", LICENSE]
   workflow_call:
 
 permissions:
