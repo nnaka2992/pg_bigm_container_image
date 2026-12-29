@@ -1,14 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":disableDependencyDashboard"],
-  "enabledManagers": ["dockerfile", "github-actions", "custom.regex"],
+  "enabledManagers": ["github-actions", "custom.regex"],
   "customManagers": [
     {
-      "description": "pg_bigm: the release and the commit of its tag",
       "customType": "regex",
-      "managerFilePatterns": ["/^Dockerfile$/"],
+      "managerFilePatterns": ["docker-bake.hcl"],
       "matchStrings": [
-        "ARG PG_BIGM_VERSION=(?<currentValue>\\S+)\\nARG PG_BIGM_COMMIT=(?<currentDigest>[0-9a-f]{40})"
+        "pg_bigm_version = \"(?<currentValue>.+)\"\\npg_bigm_commit  = \"(?<currentDigest>[0-9a-f]{40})\""
       ],
       "depNameTemplate": "pg_bigm",
       "packageNameTemplate": "pgbigm/pg_bigm",
@@ -18,17 +17,6 @@
     }
   ],
   "packageRules": [
-    {
-      "description": "PostgreSQL minor releases, in one pull request",
-      "matchManagers": ["dockerfile"],
-      "groupName": "PostgreSQL"
-    },
-    {
-      "description": "postgres-majors.yml adds and removes majors; a rebuilt base image alone changes nothing in ours",
-      "matchManagers": ["dockerfile"],
-      "matchUpdateTypes": ["major", "digest"],
-      "enabled": false
-    },
     {
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",

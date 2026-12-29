@@ -1,62 +1,23 @@
 name: main
 
-# Builds and tests the images. Publishes nothing.
+# Builds the images and tests them on both architectures. Publishes nothing.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  majors:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      pg: ${{ steps.majors.outputs.pg }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The pg<major> stages of the Dockerfile, as a JSON list.
-      - id: majors
-        run: |
-          pg=$(sed -n 's/^FROM .* AS pg\([0-9]*\)$/\1/p' Dockerfile | jq -cRn '[inputs]')
-          echo "pg=$pg" | tee -a "$GITHUB_OUTPUT"
-
-  supported:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check that every major is still supported
-        run: |
-          changes=$(.github/scripts/majors.sh list)
-          if grep '^remove' <<< "$changes"; then
-            echo "PostgreSQL no longer supports the majors above" >&2
-            exit 1
-          fi
-
   test:
-    needs: majors
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        pg: ${{ fromJSON(needs.majors.outputs.pg) }}
-        arch: [amd64, arm64]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/build-and-test
-        with:
-          pg: ${{ matrix.pg }}
+          targets: test
